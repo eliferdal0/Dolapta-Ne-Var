@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dolapta Ne Var? — Akıllı Tarif Bulucu</title>
+  <title>Dolapta Ne Var?</title>
   <style>
     :root {
       --bg: #fffaf5;
@@ -46,13 +46,22 @@
     header h1 {
       margin: 0 0 8px;
       font-size: clamp(1.7rem, 4vw, 2.4rem);
-      letter-spacing: -0.02em;
     }
 
     header p {
       margin: 0;
       color: var(--muted);
       font-size: 1rem;
+    }
+
+    .error-box {
+      display: none;
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
     }
 
     .panel {
@@ -72,7 +81,7 @@
 
     .input-row input {
       flex: 1;
-      min-width: 220px;
+      min-width: 200px;
       padding: 12px 14px;
       font-size: 1rem;
       border: 1px solid var(--border);
@@ -91,10 +100,7 @@
       border-radius: 10px;
       font-size: 0.95rem;
       font-weight: 600;
-      transition: background 0.15s ease, transform 0.1s ease;
     }
-
-    button:active { transform: scale(0.98); }
 
     .btn-primary {
       background: var(--primary);
@@ -109,8 +115,6 @@
       color: var(--text);
       padding: 10px 14px;
     }
-
-    .btn-ghost:hover { background: #e8ddd3; }
 
     .section-label {
       font-size: 0.85rem;
@@ -140,7 +144,7 @@
     .chip button {
       background: transparent;
       color: var(--primary);
-      padding: 0;
+      padding: 0 2px;
       font-size: 1rem;
       line-height: 1;
     }
@@ -148,14 +152,13 @@
     .quick-btn {
       background: #f7f1eb;
       color: var(--text);
-      padding: 6px 12px;
+      padding: 7px 12px;
       border-radius: 999px;
       font-size: 0.85rem;
       font-weight: 500;
       border: 1px solid var(--border);
     }
 
-    .quick-btn:hover { background: #efe5dc; }
     .quick-btn.active {
       background: var(--primary);
       color: #fff;
@@ -200,7 +203,7 @@
 
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
       gap: 16px;
     }
 
@@ -230,33 +233,33 @@
 
     .card h3 {
       margin: 0 0 6px;
-      font-size: 1.18rem;
+      font-size: 1.15rem;
     }
 
     .card-meta {
       font-size: 0.85rem;
       color: var(--muted);
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     .ing-preview {
       font-size: 0.88rem;
       margin: 0 0 14px;
-      color: var(--text);
     }
 
     .missing-text {
       color: #b54708;
-      font-weight: 500;
+      font-weight: 600;
     }
 
     .empty-state {
       text-align: center;
-      padding: 40px 20px;
+      padding: 32px 16px;
       background: var(--surface);
       border: 1px dashed var(--border);
       border-radius: var(--radius);
       color: var(--muted);
+      grid-column: 1 / -1;
     }
 
     .modal-backdrop {
@@ -293,7 +296,7 @@
 
     .modal-header h2 {
       margin: 0;
-      font-size: 1.4rem;
+      font-size: 1.35rem;
     }
 
     .close-btn {
@@ -302,7 +305,7 @@
       width: 34px;
       height: 34px;
       border-radius: 50%;
-      font-size: 1.1rem;
+      font-size: 1.2rem;
       flex-shrink: 0;
     }
 
@@ -323,17 +326,19 @@
       <p>Evdeki malzemelerini yaz, hemen yapabileceğin yemekleri ve tariflerini gör.</p>
     </header>
 
+    <div id="errorBox" class="error-box"></div>
+
     <section class="panel">
-      <form id="ingredientForm" class="input-row">
+      <div class="input-row">
         <input
           id="ingredientInput"
           type="text"
-          placeholder="Örn: yumurta, domates, biber (virgülle çoklu yazabilirsin)"
+          placeholder="Örn: yumurta, domates, biber"
           autocomplete="off"
         />
-        <button type="submit" class="btn-primary">Ekle</button>
+        <button type="button" id="addBtn" class="btn-primary">Ekle</button>
         <button type="button" id="clearBtn" class="btn-ghost">Temizle</button>
-      </form>
+      </div>
 
       <div id="selectedWrap" style="display: none;">
         <div class="section-label">Evdeki Malzemelerin</div>
@@ -356,14 +361,14 @@
     <div id="recipeGrid" class="grid"></div>
   </div>
 
-  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+  <div id="modalBackdrop" class="modal-backdrop">
     <div class="modal">
       <div class="modal-header">
         <div>
           <h2 id="modalTitle"></h2>
           <div id="modalMeta" class="card-meta" style="margin: 4px 0 0;"></div>
         </div>
-        <button type="button" id="closeModal" class="close-btn" aria-label="Kapat">×</button>
+        <button type="button" id="closeModal" class="close-btn">×</button>
       </div>
       <div id="modalBadge"></div>
       <h3>Malzemeler</h3>
@@ -374,7 +379,15 @@
   </div>
 
   <script>
-    const RECIPES = [
+    window.addEventListener("error", function (e) {
+      var box = document.getElementById("errorBox");
+      if (box) {
+        box.style.display = "block";
+        box.textContent = "Hata: " + e.message;
+      }
+    });
+
+    var RECIPES = [
       {
         title: "Menemen",
         category: "Kahvaltı",
@@ -409,7 +422,7 @@
         steps: [
           "Patatesleri küçük küpler halinde doğrayın.",
           "Tavada yağ ile patatesler yumuşayıp hafif kızarana kadar kavurun.",
-          "Üzerine tuz serpip yumurtaları kırın, kapağını kapatıp yumurtalar pişene kadar bekleyin."
+          "Üzerine tuz serpip yumurtaları kırın, kapağını kapatıp pişene kadar bekleyin."
         ]
       },
       {
@@ -422,7 +435,7 @@
           "Yoğurdu ezilmiş sarımsak ve tuzla çırpıp servis tabağına yayın.",
           "Kaynayan az tuzlu suda yumurtaları 3-4 dakika haşlayıp kevgirle alın.",
           "Yumurtaları yoğurdun üzerine yerleştirin.",
-          "Kızdırdığınız tereyağını (varsa pul biberle) üzerine gezdirip servis edin."
+          "Kızdırdığınız tereyağını üzerine gezdirip servis edin."
         ]
       },
       {
@@ -444,10 +457,9 @@
         servings: "4 kişilik",
         ingredients: ["mercimek", "soğan", "patates", "salça", "sıvı yağ", "tuz"],
         steps: [
-          "Soğanı yemeklik doğrayıp yağda kavurun, ardından salçayı ekleyip kokusu çıkana kadar çevirin.",
+          "Soğanı doğrayıp yağda kavurun, salçayı ekleyip kokusu çıkana kadar çevirin.",
           "Yıkanmış kırmızı mercimek ve doğranmış patatesi ekleyip sıcak su ilave edin.",
-          "Mercimek ve patatesler yumuşayana kadar pişirin.",
-          "Blenderdan geçirip tuzunu ayarlayın, sıcak servis edin."
+          "Yumuşayana kadar pişirip blenderdan geçirin ve tuzunu ayarlayın."
         ]
       },
       {
@@ -460,7 +472,7 @@
           "Tereyağında unu kokusu çıkana kadar hafifçe kavurun.",
           "Rendelenmiş domatesleri ekleyip birkaç dakika karıştırın.",
           "Sıcak su ekleyip kaynatın, ardından blenderdan geçirin.",
-          "Altını kısıp sütü ve tuzu ekleyin, 5 dakika daha kaynatıp servis edin."
+          "Sütü ve tuzu ekleyip 5 dakika daha kaynatarak servis edin."
         ]
       },
       {
@@ -470,7 +482,7 @@
         servings: "2-3 kişilik",
         ingredients: ["makarna", "salça", "sıvı yağ", "tuz"],
         steps: [
-          "Makarnayı tuzlu kaynar suda paket süresince haşlayıp süzün (az miktarda haşlama suyunu ayırın).",
+          "Makarnayı tuzlu kaynar suda haşlayıp süzün.",
           "Aynı tencerede yağ ve salçayı kavurup birkaç kaşık haşlama suyuyla sosu açın.",
           "Makarnayı sosa ekleyip iyice harmanlayın."
         ]
@@ -495,9 +507,8 @@
         ingredients: ["makarna", "kıyma", "soğan", "salça", "sıvı yağ", "tuz"],
         steps: [
           "Makarnayı tuzlu suda haşlayıp süzün.",
-          "Soğanı yağda kavurun, kıymayı ekleyip suyunu salıp çekene kadar pişirin.",
-          "Salçayı ekleyip kavurun, biraz sıcak suyla sos kıvamına getirip tuz ekleyin.",
-          "Sosu haşlanmış makarnanın üzerine dökerek servis edin."
+          "Soğanı yağda kavurun, kıymayı ekleyip suyunu çekene kadar pişirin.",
+          "Salça ve az sıcak su ekleyip sos haline getirin, makarnanın üzerine dökün."
         ]
       },
       {
@@ -507,10 +518,9 @@
         servings: "3 kişilik",
         ingredients: ["tavuk", "biber", "domates", "soğan", "salça", "sıvı yağ", "tuz"],
         steps: [
-          "Kuşbaşı doğranmış tavukları kızgın yağda yüksek ateşte suyunu çekene kadar soteleyin.",
-          "Doğranmış soğan ve biberleri ekleyip yumuşayana kadar kavurun.",
-          "Salça ve doğranmış domatesleri ekleyip kapağını kapatarak 10-12 dakika kısık ateşte pişirin.",
-          "Tuzunu ayarlayıp sıcak servis edin."
+          "Kuşbaşı tavukları yağda yüksek ateşte suyunu çekene kadar soteleyin.",
+          "Soğan ve biberleri ekleyip yumuşayana kadar kavurun.",
+          "Salça ve domatesleri ekleyip kısık ateşte 10-12 dakika pişirin."
         ]
       },
       {
@@ -521,9 +531,8 @@
         ingredients: ["pirinç", "tereyağı", "sıvı yağ", "tuz"],
         steps: [
           "Pirinci ılık tuzlu suda 15 dakika bekletip süzün.",
-          "Tencerede tereyağı ve sıvı yağı eritip pirinci şeffaflaşana kadar kavurun.",
-          "1 ölçü pirince 1,5 ölçü sıcak su ve tuz ekleyip kısık ateşte suyunu çekene kadar pişirin.",
-          "Kapağın altına kağıt havlu serip 10 dakika demlendirin."
+          "Tereyağı ve sıvı yağda pirinci şeffaflaşana kadar kavurun.",
+          "1 ölçü pirince 1,5 ölçü sıcak su ve tuz ekleyip suyunu çekene kadar pişirin."
         ]
       },
       {
@@ -533,9 +542,8 @@
         servings: "4 kişilik",
         ingredients: ["patates", "kıyma", "soğan", "salça", "sıvı yağ", "tuz"],
         steps: [
-          "Soğanı yağda kavurup kıymayı ekleyin ve kavurmaya devam edin.",
-          "Salçayı ekleyip kokusu çıkana kadar çevirin.",
-          "Küp doğranmış patatesleri, tuzu ve üzerini hafif geçecek kadar sıcak suyu ekleyin.",
+          "Soğanı yağda kavurup kıymayı ve salçayı ekleyerek kavurun.",
+          "Küp doğranmış patatesleri, tuzu ve üzerini geçecek kadar sıcak suyu ekleyin.",
           "Patatesler yumuşayana kadar orta-kısık ateşte pişirin."
         ]
       },
@@ -547,8 +555,8 @@
         ingredients: ["kıyma", "soğan", "yoğurt", "sarımsak", "salça", "tereyağı", "tuz"],
         steps: [
           "Soğanı doğrayıp tavada kıyma ve tuz ile iyice kavurun.",
-          "Sarımsaklı yoğurdu geniş bir servis tabağına yayın ve üzerine sıcak kıymayı koyun.",
-          "Küçük tavada tereyağı ve az salçayı kızdırıp en üste gezdirin."
+          "Sarımsaklı yoğurdu tabağa yayın ve üzerine sıcak kıymayı koyun.",
+          "Tereyağı ve az salçayı kızdırıp en üste gezdirin."
         ]
       },
       {
@@ -558,9 +566,9 @@
         servings: "3 kişilik",
         ingredients: ["patates", "biber", "domates", "sarımsak", "sıvı yağ", "tuz"],
         steps: [
-          "Küp doğranmış patates ve biberleri yağda kızartıp kağıt havlu üzerine alın.",
-          "Ayrı tavada rendelenmiş domates, doğranmış sarımsak ve tuzu sos kıvamına gelene kadar pişirin.",
-          "Domates sosunu kızarmış sebzelerin üzerine gezdirip servis edin."
+          "Patates ve biberleri yağda kızartıp kağıt havlu üzerine alın.",
+          "Domates, sarımsak ve tuzu ayrı tavada sos kıvamına gelene kadar pişirin.",
+          "Sosu kızarmış sebzelerin üzerine gezdirip servis edin."
         ]
       },
       {
@@ -572,103 +580,131 @@
         steps: [
           "Patatesleri ince çubuklar halinde doğrayıp kurulayın.",
           "Kızgın yağda altın rengi alana kadar kızartın.",
-          "Fazla yağını kağıt havlu ile alıp tuzlayarak servis edin."
+          "Fazla yağını alıp tuzlayarak servis edin."
         ]
       }
     ];
 
-    const QUICK_INGREDIENTS = [
+    var QUICK_INGREDIENTS = [
       "yumurta", "domates", "biber", "soğan", "patates", "sarımsak",
       "makarna", "pirinç", "mercimek", "tavuk", "kıyma",
       "yoğurt", "peynir", "süt", "un", "salça", "tereyağı", "sıvı yağ", "tuz"
     ];
 
-    const CATEGORIES = ["Tümü", "Kahvaltı", "Ana Yemek", "Çorba", "Pratik"];
+    var CATEGORIES = ["Tümü", "Kahvaltı", "Ana Yemek", "Çorba", "Pratik"];
 
-    let selectedIngredients = [];
-    let activeCategory = "Tümü";
+    var selectedIngredients = [];
+    var activeCategory = "Tümü";
 
-    const normalize = (str) => str.trim().toLocaleLowerCase("tr-TR");
+    function normalize(str) {
+      return String(str || "").trim().toLowerCase();
+    }
 
-    const form = document.getElementById("ingredientForm");
-    const input = document.getElementById("ingredientInput");
-    const clearBtn = document.getElementById("clearBtn");
-    const selectedWrap = document.getElementById("selectedWrap");
-    const selectedChips = document.getElementById("selectedChips");
-    const quickChips = document.getElementById("quickChips");
-    const categoryButtons = document.getElementById("categoryButtons");
-    const onlyReadyToggle = document.getElementById("onlyReadyToggle");
-    const resultMeta = document.getElementById("resultMeta");
-    const recipeGrid = document.getElementById("recipeGrid");
+    function addFromInput() {
+      var input = document.getElementById("ingredientInput");
+      var raw = input.value;
+      if (!raw || !raw.trim()) return;
 
-    const modalBackdrop = document.getElementById("modalBackdrop");
-    const modalTitle = document.getElementById("modalTitle");
-    const modalMeta = document.getElementById("modalMeta");
-    const modalBadge = document.getElementById("modalBadge");
-    const modalIngredients = document.getElementById("modalIngredients");
-    const modalSteps = document.getElementById("modalSteps");
-
-    function addIngredients(raw) {
-      raw.split(",")
-        .map(normalize)
-        .filter(Boolean)
-        .forEach((item) => {
-          if (!selectedIngredients.includes(item)) {
-            selectedIngredients.push(item);
-          }
-        });
+      var parts = raw.split(",");
+      for (var i = 0; i < parts.length; i++) {
+        var item = normalize(parts[i]);
+        if (item && selectedIngredients.indexOf(item) === -1) {
+          selectedIngredients.push(item);
+        }
+      }
+      input.value = "";
       renderAll();
     }
 
     function toggleIngredient(item) {
-      const n = normalize(item);
-      if (selectedIngredients.includes(n)) {
-        selectedIngredients = selectedIngredients.filter((x) => x !== n);
-      } else {
+      var n = normalize(item);
+      var idx = selectedIngredients.indexOf(n);
+      if (idx === -1) {
         selectedIngredients.push(n);
+      } else {
+        selectedIngredients.splice(idx, 1);
       }
       renderAll();
     }
 
     function matchRecipe(recipe) {
-      const matched = [];
-      const missing = [];
-      recipe.ingredients.forEach((ing) => {
-        const normIng = normalize(ing);
-        const hasIt = selectedIngredients.some(
-          (sel) => normIng.includes(sel) || sel.includes(normIng)
-        );
+      var matched = [];
+      var missing = [];
+      for (var i = 0; i < recipe.ingredients.length; i++) {
+        var ing = recipe.ingredients[i];
+        var normIng = normalize(ing);
+        var hasIt = false;
+        for (var j = 0; j < selectedIngredients.length; j++) {
+          var sel = selectedIngredients[j];
+          if (normIng.indexOf(sel) !== -1 || sel.indexOf(normIng) !== -1) {
+            hasIt = true;
+            break;
+          }
+        }
         if (hasIt) matched.push(ing);
         else missing.push(ing);
-      });
-      const ratio = recipe.ingredients.length
-        ? matched.length / recipe.ingredients.length
-        : 0;
-      return { ...recipe, matched, missing, ratio };
+      }
+      var ratio = recipe.ingredients.length ? matched.length / recipe.ingredients.length : 0;
+      return {
+        title: recipe.title,
+        category: recipe.category,
+        time: recipe.time,
+        servings: recipe.servings,
+        ingredients: recipe.ingredients,
+        steps: recipe.steps,
+        matched: matched,
+        missing: missing,
+        ratio: ratio
+      };
     }
 
     function renderSelected() {
-      selectedWrap.style.display = selectedIngredients.length ? "block" : "none";
-      selectedChips.innerHTML = selectedIngredients
-        .map(
-          (ing) => `
-          <span class="chip">
-            ${ing}
-            <button type="button" onclick="toggleIngredient('${ing.replace(/'/g, "\\'")}')">×</button>
-          </span>`
-        )
-        .join("");
+      var wrap = document.getElementById("selectedWrap");
+      var box = document.getElementById("selectedChips");
+      box.innerHTML = "";
+      if (selectedIngredients.length === 0) {
+        wrap.style.display = "none";
+        return;
+      }
+      wrap.style.display = "block";
+      selectedIngredients.forEach(function (ing) {
+        var span = document.createElement("span");
+        span.className = "chip";
+        span.textContent = ing + " ";
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "×";
+        btn.addEventListener("click", function () {
+          toggleIngredient(ing);
+        });
+        span.appendChild(btn);
+        box.appendChild(span);
+      });
     }
 
     function renderQuick() {
-      quickChips.innerHTML = QUICK_INGREDIENTS
-        .map((ing) => {
-          const isActive = selectedIngredients.includes(normalize(ing));
-          return `<button type="button" class="quick-btn ${isActive ? "active" : ""}" onclick="toggleIngredient('${ing}')">${isActive ? "✓ " : "+ "}${ing}</button>`;
-        })
-        .join("");
+      var box = document.getElementById("quickChips");
+      box.innerHTML = "";
+      QUICK_INGREDIENTS.forEach(function (ing) {
+        var isActive = selectedIngredients.indexOf(normalize(ing)) !== -1;
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = isActive ? "quick-btn active" : "quick-btn";
+        btn.textContent = (isActive ? "✓ " : "+ ") + ing;
+        btn.addEventListener("click", function () {
+          toggleIngredient(ing);
+        });
+        box.appendChild(btn);
+      });
     }
 
     function renderCategories() {
-      categoryButtons.innerHTML = CATEGORIES
-     
+      var box = document.getElementById("categoryButtons");
+      box.innerHTML = "";
+      CATEGORIES.forEach(function (cat) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = cat === activeCategory ? "cat-btn active" : "cat-btn";
+        btn.textContent = cat;
+        btn.addEventListener("click", function () {
+ 
